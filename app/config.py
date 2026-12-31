@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 
@@ -17,4 +19,7 @@ class Settings(BaseSettings):
     dashboard_password: str = ""
 
 
-settings = Settings()
+# Pylance cannot infer BaseSettings values sourced from environment variables.
+# Passing an Any-typed empty kwargs mapping suppresses the false missing-argument
+# diagnostic while BaseSettings still reads required values from the environment.
+settings = Settings(**cast(Any, {}))
