@@ -48,3 +48,11 @@ class Decision(BaseModel):
     reply: str
     reason: str
     proposed_action: str | None = None
+
+
+class PipelineTrace(BaseModel):
+    """Every data model produced while processing one customer question."""
+    classification: Classification
+    answer: AgentReply | None = None
+    issue_step: str | None = None
+    decision: Decision

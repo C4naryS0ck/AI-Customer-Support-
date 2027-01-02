@@ -1,4 +1,5 @@
 import logging
+import threading
 import time
 
 from app.config import settings
@@ -21,16 +22,19 @@ def poll_once() -> int:
     return len(message_ids)
 
 
-def main() -> None:
+def main(stop_event: threading.Event | None = None) -> None:
     logger.info("Polling every %s seconds", settings.poll_interval_seconds)
-    while True:
+    while not (stop_event and stop_event.is_set()):
         try:
             count = poll_once()
             if count:
                 logger.info("Handled %s new messages", count)
         except Exception:
             logger.exception("Poll failed")
-        time.sleep(settings.poll_interval_seconds)
+        if stop_event is not None:
+            stop_event.wait(settings.poll_interval_seconds)
+        else:
+            time.sleep(settings.poll_interval_seconds)
 
 
 if __name__ == "__main__":

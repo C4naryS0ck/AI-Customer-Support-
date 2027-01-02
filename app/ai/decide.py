@@ -1,12 +1,19 @@
 from app.ai.agent import write_reply
 from app.ai.classifier import classify
 from app.ai.rules import CUSTOMER_STEPS, resolve_issue
-from app.ai.schemas import Decision
+from app.ai.schemas import Decision, PipelineTrace
 
 
 def decide(thread: str, has_attachments: bool = False) -> Decision:
     """Run the AI steps for one email thread. The models propose, this function decides."""
+    return decide_with_trace(thread, has_attachments).decision
+
+
+def decide_with_trace(thread: str, has_attachments: bool = False) -> PipelineTrace:
+    """Run the production decision flow and return every intermediate model."""
     classification = classify(thread)
+    answer = None
+    issue_step = None
 
     def escalate(reason: str, proposed_action: str | None = None) -> Decision:
         return Decision(
@@ -18,25 +25,67 @@ def decide(thread: str, has_attachments: bool = False) -> Decision:
         )
 
     if has_attachments:
-        return escalate("The email has attachments")
+        decision = escalate("The email has attachments")
+        return PipelineTrace(
+            classification=classification,
+            answer=answer,
+            issue_step=issue_step,
+            decision=decision,
+        )
     if classification.needs_human:
-        return escalate(classification.reason)
+        decision = escalate(classification.reason)
+        return PipelineTrace(
+            classification=classification,
+            answer=answer,
+            issue_step=issue_step,
+            decision=decision,
+        )
 
     answer = write_reply(thread, classification.section)
     if answer.action == "escalate":
-        return escalate(answer.reasoning)
+        decision = escalate(answer.reasoning)
+        return PipelineTrace(
+            classification=classification,
+            answer=answer,
+            issue_step=issue_step,
+            decision=decision,
+        )
     if not answer.enough_information:
-        return escalate("The knowledge base does not answer this")
+        decision = escalate("The knowledge base does not answer this")
+        return PipelineTrace(
+            classification=classification,
+            answer=answer,
+            issue_step=issue_step,
+            decision=decision,
+        )
     if answer.issue:
-        step = resolve_issue(answer.issue)
-        if step not in CUSTOMER_STEPS:
-            return escalate(f"Next step: {step}", proposed_action=step)
+        issue_step = resolve_issue(answer.issue)
+        if issue_step not in CUSTOMER_STEPS:
+            decision = escalate(f"Next step: {issue_step}", proposed_action=issue_step)
+            return PipelineTrace(
+                classification=classification,
+                answer=answer,
+                issue_step=issue_step,
+                decision=decision,
+            )
     if answer.promises_an_action:
-        return escalate("The reply promises an action")
+        decision = escalate("The reply promises an action")
+        return PipelineTrace(
+            classification=classification,
+            answer=answer,
+            issue_step=issue_step,
+            decision=decision,
+        )
 
-    return Decision(
+    decision = Decision(
         action="reply",
         section=classification.section,
         reply=answer.reply,
         reason=answer.reasoning,
+    )
+    return PipelineTrace(
+        classification=classification,
+        answer=answer,
+        issue_step=issue_step,
+        decision=decision,
     )
