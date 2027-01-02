@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 
@@ -10,11 +12,14 @@ class Settings(BaseSettings):
     google_client_secret: str
     google_refresh_token: str
     database_url: str
-    classifier_model: str = "anthropic:claude-haiku-5-5"
-    agent_model: str = "anthropic:claude-sonnet-5-5"
+    classifier_model: str = "google:gemini-3.5-flash-lite"
+    agent_model: str = "google:gemini-3.5-flash-lite"
     poll_interval_seconds: int = 60
     dashboard_username: str = "admin"
     dashboard_password: str = ""
 
 
-settings = Settings()
+# Pylance cannot infer BaseSettings values sourced from environment variables.
+# Passing an Any-typed empty kwargs mapping suppresses the false missing-argument
+# diagnostic while BaseSettings still reads required values from the environment.
+settings = Settings(**cast(Any, {}))
